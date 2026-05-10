@@ -1,8 +1,8 @@
 export function buildJsonReport(input: unknown): string {
-  const seenObjects = new WeakSet<object>();
+  const ancestors: object[] = [];
 
   try {
-    const serialized = JSON.stringify(input, (_key, value) => {
+    const serialized = JSON.stringify(input, function (_key, value) {
       if (value === undefined) {
         return null;
       }
@@ -20,10 +20,15 @@ export function buildJsonReport(input: unknown): string {
       }
 
       if (value && typeof value === "object") {
-        if (seenObjects.has(value)) {
+        while (ancestors.length > 0 && ancestors[ancestors.length - 1] !== this) {
+          ancestors.pop();
+        }
+
+        if (ancestors.includes(value)) {
           return "[Circular]";
         }
-        seenObjects.add(value);
+
+        ancestors.push(value);
       }
 
       return value;

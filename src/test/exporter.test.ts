@@ -51,3 +51,25 @@ test("buildJsonReport always returns a string for runtime inputs", () => {
   expect(typeof buildJsonReport(10n)).toBe("string");
   expect(typeof buildJsonReport(circular)).toBe("string");
 });
+
+test("serializes shared non-circular references in both branches", () => {
+  const shared = { tag: "shared" };
+  const input = {
+    left: { ref: shared },
+    right: { ref: shared }
+  };
+
+  const json = buildJsonReport(input);
+  expect(json).toContain("\"left\":{\"ref\":{\"tag\":\"shared\"}}");
+  expect(json).toContain("\"right\":{\"ref\":{\"tag\":\"shared\"}}");
+  expect(json).not.toContain("[Circular]");
+});
+
+test("serializes true circular references safely", () => {
+  const input: { name: string; self?: unknown } = { name: "root" };
+  input.self = input;
+
+  const json = buildJsonReport(input);
+  expect(json).toContain("\"name\":\"root\"");
+  expect(json).toContain("\"self\":\"[Circular]\"");
+});
