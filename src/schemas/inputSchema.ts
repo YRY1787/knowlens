@@ -9,10 +9,27 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function parseNode(value: unknown, location: string): InputNode {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (!isRecord(value)) {
+    return false;
+  }
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function parseNode(value: unknown, location: string, seen: WeakSet<object>): InputNode {
   if (!isRecord(value)) {
     throw new Error(`Invalid input at ${location}: expected object node`);
   }
+  if (!isPlainObject(value)) {
+    throw new Error(
+      `Invalid input at ${location}: expected plain JSON object node`
+    );
+  }
+  if (seen.has(value)) {
+    throw new Error(`Invalid input at ${location}: cyclic reference detected`);
+  }
+  seen.add(value);
 
   if (typeof value.name !== "string" || value.name.trim().length === 0) {
     throw new Error(`Invalid input at ${location}.name: expected non-empty string`);
@@ -31,8 +48,12 @@ function parseNode(value: unknown, location: string): InputNode {
     if (!Array.isArray(value.children)) {
       throw new Error(`Invalid input at ${location}.children: expected array`);
     }
-    children = value.children.map((child, index) => parseNode(child, `${location}.children[${index}]`));
+    children = value.children.map((child, index) =>
+      parseNode(child, `${location}.children[${index}]`, seen)
+    );
   }
+
+  seen.delete(value);
 
   return {
     name: value.name.trim(),
@@ -43,5 +64,5 @@ function parseNode(value: unknown, location: string): InputNode {
 }
 
 export function parseInputTree(input: unknown): InputNode {
-  return parseNode(input, "root");
+  return parseNode(input, "root", new WeakSet<object>());
 }

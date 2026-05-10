@@ -35,19 +35,38 @@ function buildStableId(path: string, type: ItemType): string {
   return `mi_${stableHash(`${type}:${path}`)}`;
 }
 
-function walkTree(
+function toUniqueSegment(baseSegment: string, segmentCounts: Map<string, number>): string {
+  const previousCount = segmentCounts.get(baseSegment) ?? 0;
+  const nextCount = previousCount + 1;
+  segmentCounts.set(baseSegment, nextCount);
+  return nextCount === 1 ? baseSegment : `${baseSegment}-${nextCount}`;
+}
+
+function appendNode(
   node: InputNode,
+  segment: string,
   parentId: string | null,
   parentPath: string,
   depth: number,
   inheritedSourceSystem: string,
-  items: ManifestItem[]
+  items: ManifestItem[],
+  usedPaths: Set<string>,
+  usedIds: Set<string>
 ): void {
   const type = toItemType(node.type);
-  const segment = sanitizePathSegment(node.name);
   const path = parentPath.length > 0 ? `${parentPath}/${segment}` : `/${segment}`;
   const sourceSystem = node.sourceSystem?.trim() || inheritedSourceSystem;
   const id = buildStableId(path, type);
+
+  if (usedPaths.has(path)) {
+    throw new Error(`Manifest path collision detected: ${path}`);
+  }
+  if (usedIds.has(id)) {
+    throw new Error(`Manifest id collision detected: ${id}`);
+  }
+
+  usedPaths.add(path);
+  usedIds.add(id);
 
   items.push({
     id,
@@ -59,15 +78,40 @@ function walkTree(
     sourceSystem
   });
 
+  const childSegmentCounts = new Map<string, number>();
   for (const child of node.children ?? []) {
-    walkTree(child, id, path, depth + 1, sourceSystem, items);
+    const baseSegment = sanitizePathSegment(child.name);
+    const uniqueSegment = toUniqueSegment(baseSegment, childSegmentCounts);
+    appendNode(
+      child,
+      uniqueSegment,
+      id,
+      path,
+      depth + 1,
+      sourceSystem,
+      items,
+      usedPaths,
+      usedIds
+    );
   }
 }
 
 export function buildManifest(input: unknown): Manifest {
   const root = parseInputTree(input);
   const items: ManifestItem[] = [];
-  walkTree(root, null, "", 0, root.sourceSystem?.trim() || "unknown", items);
+  const usedPaths = new Set<string>();
+  const usedIds = new Set<string>();
+  appendNode(
+    root,
+    sanitizePathSegment(root.name),
+    null,
+    "",
+    0,
+    root.sourceSystem?.trim() || "unknown",
+    items,
+    usedPaths,
+    usedIds
+  );
 
   return {
     items,
