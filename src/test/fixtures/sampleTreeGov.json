@@ -1,0 +1,21 @@
+{
+  "name": "Gov Root",
+  "type": "folder",
+  "sourceSystem": "tree-gov",
+  "children": [
+    {
+      "name": "Policies",
+      "type": "folder",
+      "children": [
+        {
+          "name": "Records Retention",
+          "type": "document"
+        }
+      ]
+    },
+    {
+      "name": "Public Portal",
+      "type": "link"
+    }
+  ]
+}
