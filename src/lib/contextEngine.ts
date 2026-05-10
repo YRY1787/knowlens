@@ -8,17 +8,29 @@ export interface ContextInheritanceInput {
 export type ItemContextByPath = Record<string, ItemContext>;
 
 function normalizePath(path: string): string {
-  return path.trim().replace(/^\/+|\/+$/g, "");
+  return path
+    .trim()
+    .replace(/\/+/g, "/")
+    .replace(/^\/+|\/+$/g, "");
+}
+
+function mergeDefinedValues(target: ItemContext, source: ItemContext): void {
+  for (const [key, value] of Object.entries(source)) {
+    if (value !== undefined) {
+      (target as Record<string, unknown>)[key] = value;
+    }
+  }
 }
 
 function buildAncestorPaths(path: string): string[] {
   const normalized = normalizePath(path);
+  const ancestors: string[] = [""];
+
   if (!normalized) {
-    return [];
+    return ancestors;
   }
 
   const segments = normalized.split("/");
-  const ancestors: string[] = [];
 
   for (let index = 0; index < segments.length; index += 1) {
     ancestors.push(segments.slice(0, index + 1).join("/"));
@@ -31,7 +43,11 @@ export function applyContextInheritance(input: ContextInheritanceInput): ItemCon
   const normalizedContext = new Map<string, ItemContext>();
 
   for (const [path, context] of Object.entries(input.folderContext)) {
-    normalizedContext.set(normalizePath(path), context);
+    const normalizedPath = normalizePath(path);
+    const existingContext = normalizedContext.get(normalizedPath) ?? {};
+    const mergedContext: ItemContext = { ...existingContext };
+    mergeDefinedValues(mergedContext, context);
+    normalizedContext.set(normalizedPath, mergedContext);
   }
 
   const result: ItemContextByPath = {};
@@ -42,7 +58,7 @@ export function applyContextInheritance(input: ContextInheritanceInput): ItemCon
     for (const ancestorPath of buildAncestorPaths(itemPath)) {
       const ancestorContext = normalizedContext.get(ancestorPath);
       if (ancestorContext) {
-        Object.assign(inherited, ancestorContext);
+        mergeDefinedValues(inherited, ancestorContext);
       }
     }
 
