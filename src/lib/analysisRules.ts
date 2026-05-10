@@ -100,6 +100,23 @@ const PENALTIES: Record<FindingType, ScoreAdjustments> = {
   }
 };
 
+const VALID_LIFECYCLES = new Set<Lifecycle>([
+  "active",
+  "under_review",
+  "approved",
+  "retired",
+  "unknown"
+]);
+
+const VALID_SOURCES = new Set<SourceOfTruth>([
+  "authoritative",
+  "duplicate",
+  "draft",
+  "outdated",
+  "archive",
+  "unknown"
+]);
+
 function buildEmptyScores(): Record<ScoreCategory, number> {
   return SCORE_CATEGORIES.reduce(
     (scores, category) => {
@@ -139,32 +156,77 @@ function addFinding(
 
 function applyPenalties(
   scores: Record<ScoreCategory, number>,
-  findings: AnalysisFinding[]
+  findings: AnalysisFinding[],
+  itemCount: number
 ): Record<ScoreCategory, number> {
   const nextScores = { ...scores };
+  const denominator = Math.max(1, itemCount);
 
   for (const finding of findings) {
     const penalties = PENALTIES[finding.type];
     for (const category of SCORE_CATEGORIES) {
       const penalty = penalties[category] ?? 0;
       if (penalty > 0) {
-        nextScores[category] = clampScore(nextScores[category] - penalty);
+        nextScores[category] -= penalty / denominator;
       }
     }
+  }
+
+  for (const category of SCORE_CATEGORIES) {
+    nextScores[category] = clampScore(Math.round(nextScores[category]));
   }
 
   return nextScores;
 }
 
-function hasMeaningfulPath(path: string): boolean {
+function hasMeaningfulPath(path: unknown): boolean {
+  if (typeof path !== "string") {
+    return false;
+  }
+
   const trimmed = path.trim();
-  return trimmed.length > 1 && trimmed.includes("/");
+  return trimmed.length > 1 && /[\\/]/.test(trimmed);
+}
+
+function getStringOrDefault(value: unknown, defaultValue: string): string {
+  return typeof value === "string" ? value : defaultValue;
+}
+
+function sanitizeItem(value: unknown, index: number): AnalysisItem {
+  const raw = (value ?? {}) as Partial<AnalysisItem> & Record<string, unknown>;
+  const id = getStringOrDefault(raw.id, `item_${index + 1}`);
+  const name = getStringOrDefault(raw.name, `Item ${index + 1}`);
+  const path = getStringOrDefault(raw.path, "");
+  const owner = typeof raw.owner === "string" ? raw.owner : undefined;
+  const process = typeof raw.process === "string" ? raw.process : undefined;
+  const lifecycle =
+    typeof raw.lifecycle === "string" && VALID_LIFECYCLES.has(raw.lifecycle as Lifecycle)
+      ? (raw.lifecycle as Lifecycle)
+      : undefined;
+  const sourceOfTruth =
+    typeof raw.sourceOfTruth === "string" && VALID_SOURCES.has(raw.sourceOfTruth as SourceOfTruth)
+      ? (raw.sourceOfTruth as SourceOfTruth)
+      : undefined;
+
+  return {
+    id,
+    name,
+    path,
+    owner,
+    process,
+    lifecycle,
+    sourceOfTruth
+  };
 }
 
 export function runAnalysis(input: AnalysisInput): AnalysisResult {
+  const rawItems = Array.isArray((input as { items?: unknown })?.items)
+    ? ((input as { items: unknown[] }).items ?? [])
+    : [];
+  const items = rawItems.map((item, index) => sanitizeItem(item, index));
   const findings: AnalysisFinding[] = [];
 
-  for (const item of input.items) {
+  for (const item of items) {
     if (!item.owner?.trim()) {
       addFinding(
         findings,
@@ -217,7 +279,7 @@ export function runAnalysis(input: AnalysisInput): AnalysisResult {
   }
 
   const baseScores = buildEmptyScores();
-  const scores = applyPenalties(baseScores, findings);
+  const scores = applyPenalties(baseScores, findings, items.length);
 
   return { scores, findings };
 }
