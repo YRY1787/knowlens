@@ -1,4 +1,5 @@
 import { runAnalysis } from "../lib/analysisRules";
+import { LIFECYCLE_VALUES, SOURCE_OF_TRUTH_VALUES } from "../types/domain";
 
 test("flags missing owner as governance risk", () => {
   const result = runAnalysis({
@@ -127,6 +128,25 @@ test("normalizes score impact by item-set size", () => {
   expect(many.scores.ownership).toBe(65);
 });
 
+test("one issue in a large dataset still lowers score with fractional precision", () => {
+  const items = Array.from({ length: 400 }, (_, index) => ({
+    id: `${index + 1}`,
+    name: `Item ${index + 1}`,
+    path: `/folder/item-${index + 1}.md`,
+    owner: "ops",
+    process: "review",
+    lifecycle: "active" as const,
+    sourceOfTruth: "authoritative" as const
+  }));
+
+  items[0].owner = "";
+
+  const result = runAnalysis({ items });
+  expect(result.findings.filter((f) => f.type === "missing_owner")).toHaveLength(1);
+  expect(result.scores.ownership).toBeLessThan(100);
+  expect(result.scores.ownership).toBeCloseTo(99.9125, 10);
+});
+
 test("keeps scores clamped to 0..100", () => {
   const result = runAnalysis({
     items: Array.from({ length: 1000 }, (_, index) => ({
@@ -151,4 +171,26 @@ test("handles malformed runtime input without crashing", () => {
   });
 
   expect(malformedInput.findings.some((f) => f.type === "low_findability")).toBe(true);
+});
+
+test("accepts canonical domain values from shared constants", () => {
+  const lifecycleValue = LIFECYCLE_VALUES[2];
+  const sourceValue = SOURCE_OF_TRUTH_VALUES[0];
+
+  const result = runAnalysis({
+    items: [
+      {
+        id: "1",
+        name: "CanonicalDoc",
+        path: "/ops/canonical.md",
+        owner: "ops",
+        process: "intake",
+        lifecycle: lifecycleValue,
+        sourceOfTruth: sourceValue
+      }
+    ]
+  });
+
+  expect(result.findings.some((f) => f.type === "unknown_lifecycle")).toBe(false);
+  expect(result.findings.some((f) => f.type === "missing_source_of_truth")).toBe(false);
 });

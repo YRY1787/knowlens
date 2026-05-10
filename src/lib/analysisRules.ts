@@ -1,4 +1,9 @@
-import type { Lifecycle, SourceOfTruth } from "../types/domain";
+import {
+  LIFECYCLE_VALUES,
+  SOURCE_OF_TRUTH_VALUES,
+  type Lifecycle,
+  type SourceOfTruth
+} from "../types/domain";
 
 export type ScoreCategory =
   | "findability"
@@ -100,22 +105,9 @@ const PENALTIES: Record<FindingType, ScoreAdjustments> = {
   }
 };
 
-const VALID_LIFECYCLES = new Set<Lifecycle>([
-  "active",
-  "under_review",
-  "approved",
-  "retired",
-  "unknown"
-]);
+const VALID_LIFECYCLES = new Set<Lifecycle>(LIFECYCLE_VALUES);
 
-const VALID_SOURCES = new Set<SourceOfTruth>([
-  "authoritative",
-  "duplicate",
-  "draft",
-  "outdated",
-  "archive",
-  "unknown"
-]);
+const VALID_SOURCES = new Set<SourceOfTruth>(SOURCE_OF_TRUTH_VALUES);
 
 function buildEmptyScores(): Record<ScoreCategory, number> {
   return SCORE_CATEGORIES.reduce(
@@ -173,7 +165,7 @@ function applyPenalties(
   }
 
   for (const category of SCORE_CATEGORIES) {
-    nextScores[category] = clampScore(Math.round(nextScores[category]));
+    nextScores[category] = clampScore(nextScores[category]);
   }
 
   return nextScores;

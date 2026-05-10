@@ -15,17 +15,30 @@ export interface Manifest {
   createdAt: string;
 }
 
-export type SourceOfTruth =
-  | "authoritative"
-  | "duplicate"
-  | "draft"
-  | "outdated"
-  | "archive"
-  | "unknown";
+export const SOURCE_OF_TRUTH_VALUES = [
+  "authoritative",
+  "duplicate",
+  "draft",
+  "outdated",
+  "archive",
+  "unknown"
+] as const;
 
-export type Lifecycle = "active" | "under_review" | "approved" | "retired" | "unknown";
+export type SourceOfTruth = (typeof SOURCE_OF_TRUTH_VALUES)[number];
 
-export type Sensitivity = "public" | "internal" | "confidential" | "restricted" | "unknown";
+export const LIFECYCLE_VALUES = ["active", "under_review", "approved", "retired", "unknown"] as const;
+
+export type Lifecycle = (typeof LIFECYCLE_VALUES)[number];
+
+export const SENSITIVITY_VALUES = [
+  "public",
+  "internal",
+  "confidential",
+  "restricted",
+  "unknown"
+] as const;
+
+export type Sensitivity = (typeof SENSITIVITY_VALUES)[number];
 
 export interface ItemContext {
   purpose?: string;
