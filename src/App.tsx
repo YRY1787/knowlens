@@ -32,17 +32,20 @@ export default function App() {
   const [hasRunAnalysis, setHasRunAnalysis] = useState(false);
   const [jsonReport, setJsonReport] = useState("");
   const [csvSummary, setCsvSummary] = useState("");
+  const [contextEditorResetKey, setContextEditorResetKey] = useState(0);
 
   function handleImportJson(): void {
     try {
       const parsed = JSON.parse(jsonText);
       const nextManifest = buildManifest(parsed);
       setManifest(nextManifest);
+      setFolderContext({});
       setImportError(null);
       setAnalysisResult(null);
       setHasRunAnalysis(false);
       setJsonReport("");
       setCsvSummary("");
+      setContextEditorResetKey((previous) => previous + 1);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to import JSON.";
       setImportError(message);
@@ -54,6 +57,10 @@ export default function App() {
       ...previous,
       [path]: { ...previous[path], ...context }
     }));
+    setAnalysisResult(null);
+    setHasRunAnalysis(false);
+    setJsonReport("");
+    setCsvSummary("");
   }
 
   function handleRunAnalysis(): void {
@@ -111,6 +118,7 @@ export default function App() {
       />
       <TreeView items={manifest?.items ?? []} />
       <ContextEditor
+        key={contextEditorResetKey}
         paths={manifest?.items.map((item) => item.path) ?? []}
         contextByPath={folderContext}
         onSaveContext={handleSaveContext}

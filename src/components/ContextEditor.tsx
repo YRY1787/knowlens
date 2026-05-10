@@ -17,6 +17,10 @@ export default function ContextEditor(props: ContextEditorProps) {
   useEffect(() => {
     if (props.paths.length === 0) {
       setSelectedPath("");
+      setOwner("");
+      setProcess("");
+      setLifecycle("");
+      setSourceOfTruth("");
       return;
     }
 
@@ -24,6 +28,22 @@ export default function ContextEditor(props: ContextEditorProps) {
       setSelectedPath(props.paths[0]);
     }
   }, [props.paths, selectedPath]);
+
+  useEffect(() => {
+    if (!selectedPath) {
+      setOwner("");
+      setProcess("");
+      setLifecycle("");
+      setSourceOfTruth("");
+      return;
+    }
+
+    const currentContext = props.contextByPath[selectedPath];
+    setOwner(currentContext?.owner ?? "");
+    setProcess(currentContext?.process ?? "");
+    setLifecycle(currentContext?.lifecycle ?? "");
+    setSourceOfTruth(currentContext?.sourceOfTruth ?? "");
+  }, [selectedPath, props.contextByPath]);
 
   function handleSaveContext(): void {
     if (!selectedPath) {
