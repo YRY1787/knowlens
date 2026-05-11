@@ -1,53 +1,78 @@
 import { useState } from "react";
+import AssessmentSummaryPanel from "./components/AssessmentSummaryPanel";
 import ContextEditor from "./components/ContextEditor";
 import ExportPanel from "./components/ExportPanel";
 import FindingsPanel from "./components/FindingsPanel";
-import InputPanel from "./components/InputPanel";
+import ImportPanel, { type ImportType } from "./components/ImportPanel";
+import ProfileSelector from "./components/ProfileSelector";
 import TreeView from "./components/TreeView";
 import { runAnalysis, type AnalysisItem, type AnalysisResult } from "./lib/analysisRules";
+import { buildAssessmentSummary, type AssessmentSummary } from "./lib/assessmentSummary";
 import { applyContextInheritance } from "./lib/contextEngine";
 import { buildJsonReport, buildCsvSummary } from "./lib/exporter";
+import { parseCsvInventory } from "./lib/importers/csvInventoryImporter";
+import { parseTreeText } from "./lib/importers/treeTextImporter";
 import { buildManifest } from "./lib/manifestBuilder";
+import { CONTEXT_FIELDS_BY_PROFILE, type UserProfile } from "./lib/profiles";
 import type { ItemContext, Manifest } from "./types/domain";
 
-const SAMPLE_JSON = JSON.stringify(
-  {
-    name: "Knowledge Base",
-    type: "folder",
-    sourceSystem: "local",
-    children: [
-      { name: "Policies", type: "folder", children: [{ name: "Handbook", type: "document" }] }
-    ]
-  },
-  null,
-  2
-);
-
 export default function App() {
-  const [jsonText, setJsonText] = useState(SAMPLE_JSON);
+  const [profile, setProfile] = useState<UserProfile>("individual");
+  const [importType, setImportType] = useState<ImportType>("csv_inventory");
+  const [csvText, setCsvText] = useState("");
+  const [treeText, setTreeText] = useState("");
   const [importError, setImportError] = useState<string | null>(null);
   const [manifest, setManifest] = useState<Manifest | null>(null);
   const [folderContext, setFolderContext] = useState<Record<string, ItemContext>>({});
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [assessmentSummary, setAssessmentSummary] = useState<AssessmentSummary | null>(null);
   const [hasRunAnalysis, setHasRunAnalysis] = useState(false);
   const [jsonReport, setJsonReport] = useState("");
   const [csvSummary, setCsvSummary] = useState("");
   const [contextEditorResetKey, setContextEditorResetKey] = useState(0);
 
-  function handleImportJson(): void {
+  function resetAfterImport(nextManifest: Manifest): void {
+    setManifest(nextManifest);
+    setFolderContext({});
+    setImportError(null);
+    setAnalysisResult(null);
+    setAssessmentSummary(null);
+    setHasRunAnalysis(false);
+    setJsonReport("");
+    setCsvSummary("");
+    setContextEditorResetKey((previous) => previous + 1);
+  }
+
+  function normalizeTreeTextForImporter(value: string): string {
+    const replacements: Array<[string, string]> = [
+      ["├", "ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œ"],
+      ["└", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Â"],
+      ["│", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡"],
+      ["─", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬"],
+      ["â”œ", "ÃƒÂ¢Ã¢â‚¬ÂÃ…â€œ"],
+      ["â””", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Â"],
+      ["â”‚", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â‚¬Å¡"],
+      ["â”€", "ÃƒÂ¢Ã¢â‚¬ÂÃ¢â€šÂ¬"]
+    ];
+
+    return replacements.reduce((nextValue, [from, to]) => nextValue.split(from).join(to), value);
+  }
+
+  function handleImportStructure(): void {
     try {
-      const parsed = JSON.parse(jsonText);
-      const nextManifest = buildManifest(parsed);
-      setManifest(nextManifest);
-      setFolderContext({});
-      setImportError(null);
-      setAnalysisResult(null);
-      setHasRunAnalysis(false);
-      setJsonReport("");
-      setCsvSummary("");
-      setContextEditorResetKey((previous) => previous + 1);
+      let inputTree;
+      if (importType === "csv_inventory") {
+        inputTree = parseCsvInventory(csvText);
+      } else {
+        try {
+          inputTree = parseTreeText(treeText);
+        } catch {
+          inputTree = parseTreeText(normalizeTreeTextForImporter(treeText));
+        }
+      }
+      resetAfterImport(buildManifest(inputTree));
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to import JSON.";
+      const message = error instanceof Error ? error.message : "Failed to import structure.";
       setImportError(message);
     }
   }
@@ -58,6 +83,7 @@ export default function App() {
       [path]: { ...previous[path], ...context }
     }));
     setAnalysisResult(null);
+    setAssessmentSummary(null);
     setHasRunAnalysis(false);
     setJsonReport("");
     setCsvSummary("");
@@ -82,6 +108,13 @@ export default function App() {
 
     const result = runAnalysis({ items: analysisItems });
     setAnalysisResult(result);
+    setAssessmentSummary(
+      buildAssessmentSummary({
+        profile,
+        manifestItemCount: manifestItems.length,
+        result
+      })
+    );
     setHasRunAnalysis(true);
   }
 
@@ -92,7 +125,9 @@ export default function App() {
 
     const report = {
       generatedAt: new Date().toISOString(),
+      profile,
       manifestItemCount: manifest?.items.length ?? 0,
+      assessmentSummary,
       scores: analysisResult.scores,
       findings: analysisResult.findings
     };
@@ -110,25 +145,33 @@ export default function App() {
   return (
     <main className="app-shell">
       <h1>Knowledge Base Analyzer</h1>
-      <InputPanel
-        jsonText={jsonText}
+      <ProfileSelector value={profile} onChange={setProfile} />
+      <ImportPanel
+        importType={importType}
+        csvText={csvText}
+        treeText={treeText}
         errorMessage={importError}
-        onJsonTextChange={setJsonText}
-        onImportJson={handleImportJson}
+        importedItemCount={manifest?.items.length ?? 0}
+        onImportTypeChange={setImportType}
+        onCsvTextChange={setCsvText}
+        onTreeTextChange={setTreeText}
+        onImport={handleImportStructure}
       />
       <TreeView items={manifest?.items ?? []} />
       <ContextEditor
         key={contextEditorResetKey}
         paths={manifest?.items.map((item) => item.path) ?? []}
         contextByPath={folderContext}
+        visibleFields={CONTEXT_FIELDS_BY_PROFILE[profile]}
         onSaveContext={handleSaveContext}
       />
       <section className="panel">
         <h2>4. Run Analysis</h2>
-        <button type="button" onClick={handleRunAnalysis}>
+        <button type="button" onClick={handleRunAnalysis} disabled={!manifest}>
           Run Analysis
         </button>
       </section>
+      {assessmentSummary ? <AssessmentSummaryPanel summary={assessmentSummary} /> : null}
       {hasRunAnalysis ? <FindingsPanel result={analysisResult ?? runAnalysis({ items: [] })} /> : null}
       <ExportPanel
         jsonReport={jsonReport}
@@ -139,3 +182,4 @@ export default function App() {
     </main>
   );
 }
+

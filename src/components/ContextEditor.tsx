@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
+import type { ContextField } from "../lib/profiles";
 import { LIFECYCLE_VALUES, SOURCE_OF_TRUTH_VALUES, type ItemContext } from "../types/domain";
 
 interface ContextEditorProps {
   paths: string[];
   contextByPath: Record<string, ItemContext>;
+  visibleFields: ContextField[];
   onSaveContext: (path: string, context: ItemContext) => void;
 }
 
@@ -76,51 +78,67 @@ export default function ContextEditor(props: ContextEditorProps) {
         ))}
       </select>
 
-      <label htmlFor="context-owner">Owner</label>
-      <input
-        id="context-owner"
-        value={owner}
-        onChange={(event) => setOwner(event.target.value)}
-        disabled={props.paths.length === 0}
-      />
+      {props.visibleFields.includes("owner") ? (
+        <>
+          <label htmlFor="context-owner">Owner</label>
+          <input
+            id="context-owner"
+            value={owner}
+            onChange={(event) => setOwner(event.target.value)}
+            disabled={props.paths.length === 0}
+          />
+        </>
+      ) : null}
 
-      <label htmlFor="context-process">Process</label>
-      <input
-        id="context-process"
-        value={process}
-        onChange={(event) => setProcess(event.target.value)}
-        disabled={props.paths.length === 0}
-      />
+      {props.visibleFields.includes("process") ? (
+        <>
+          <label htmlFor="context-process">Process</label>
+          <input
+            id="context-process"
+            value={process}
+            onChange={(event) => setProcess(event.target.value)}
+            disabled={props.paths.length === 0}
+          />
+        </>
+      ) : null}
 
-      <label htmlFor="context-lifecycle">Lifecycle</label>
-      <select
-        id="context-lifecycle"
-        value={lifecycle}
-        onChange={(event) => setLifecycle(event.target.value)}
-        disabled={props.paths.length === 0}
-      >
-        <option value="">(unset)</option>
-        {LIFECYCLE_VALUES.map((value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-      </select>
+      {props.visibleFields.includes("lifecycle") ? (
+        <>
+          <label htmlFor="context-lifecycle">Lifecycle</label>
+          <select
+            id="context-lifecycle"
+            value={lifecycle}
+            onChange={(event) => setLifecycle(event.target.value)}
+            disabled={props.paths.length === 0}
+          >
+            <option value="">(unset)</option>
+            {LIFECYCLE_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
 
-      <label htmlFor="context-source">Source Of Truth</label>
-      <select
-        id="context-source"
-        value={sourceOfTruth}
-        onChange={(event) => setSourceOfTruth(event.target.value)}
-        disabled={props.paths.length === 0}
-      >
-        <option value="">(unset)</option>
-        {SOURCE_OF_TRUTH_VALUES.map((value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-      </select>
+      {props.visibleFields.includes("sourceOfTruth") ? (
+        <>
+          <label htmlFor="context-source">Source Of Truth</label>
+          <select
+            id="context-source"
+            value={sourceOfTruth}
+            onChange={(event) => setSourceOfTruth(event.target.value)}
+            disabled={props.paths.length === 0}
+          >
+            <option value="">(unset)</option>
+            {SOURCE_OF_TRUTH_VALUES.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </>
+      ) : null}
 
       <button type="button" onClick={handleSaveContext} disabled={!selectedPath}>
         Save Context

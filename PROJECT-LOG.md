@@ -128,3 +128,36 @@ Create a first implementation plan for the Knowledge Tree Manifest and Context S
 ### Recommended Next Step
 
 Push current Sprint 1 commits to remote, then start Sprint 2 planning for richer analysis heuristics and higher-fidelity context governance workflows.
+
+## 2026-05-10 - Sprint 2 Profile-Adaptive MVP Complete
+
+### Completed
+
+- Added profile selection for Individual, Small Team, and Organization/Agency.
+- Added CSV inventory import.
+- Added paste-only folder tree text import.
+- Added profile-adaptive context field visibility.
+- Added scannable assessment summary output.
+- Updated export payload to include selected profile and assessment summary.
+- Preserved local/read-only processing model.
+
+### Verification Run
+
+- Command: `npm.cmd test`
+  - Result: PASS, 9 test files, 53 tests passed.
+- Command: `npm.cmd run build`
+  - Result: PASS, production build completed successfully.
+
+### Pending
+
+- Decide whether to add native `.xlsx` import now or keep CSV as the spreadsheet path for this sprint.
+- Plan future drag-and-drop upload support.
+
+### Future Additions Backlog
+
+- Native `.xlsx` inventory import with an approved browser-side parser dependency.
+- Drag-and-drop upload flow for `.csv`, `.txt`, `.md`, and `.xlsx`.
+- Import guidance template for non-technical users (how to generate inventory inputs).
+- Tree text parser hardening against additional encoding variants from copy/paste sources.
+- Optional advanced JSON import path reintroduction as a non-default workflow.
+- Output template system for consistent assessment presentation across user profiles.
